@@ -59,9 +59,21 @@ class _SearchScreenState extends State<SearchScreenMain>
   bool _isGradeFilterOn = false;
   bool _isRatingFilterOn = false;
 
+  // Scroll and parallax state
+  final ScrollController _scrollController = ScrollController();
+  double _scrollOffset = 0.0;
+
   @override
   void initState() {
     super.initState();
+    _scrollController.addListener(() {
+      // Drive parallax based on list scroll offset
+      if (mounted) {
+        setState(() {
+          _scrollOffset = _scrollController.offset;
+        });
+      }
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _performSearch();
     });
@@ -70,6 +82,7 @@ class _SearchScreenState extends State<SearchScreenMain>
   @override
   void dispose() {
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
@@ -250,27 +263,37 @@ class _SearchScreenState extends State<SearchScreenMain>
               end: Alignment.bottomRight,
             ),
           ),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Search Field
-                SizedBox(height: screenHeight * 0.03),
-
-                // Chips Row
-                AnimatedSearchInputField(
-                  controller: _searchController,
-                  onSearch: (){
-                    _performSearch();
-                  },
-                  keywords: getLocalizedCourseKeywords(context),
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: IgnorePointer(
+                  ignoring: true,
+                  child: _CloudParallaxBackground(scrollOffset: _scrollOffset),
                 ),
+              ),
+              SafeArea(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Search Field
+                    SizedBox(height: screenHeight * 0.03),
 
-                // Domain tabs
+                    // Chips Row
+                    AnimatedSearchInputField(
+                      controller: _searchController,
+                      onSearch: (){
+                        _performSearch();
+                      },
+                      keywords: getLocalizedCourseKeywords(context),
+                    ),
+
+                    // Domain tabs
 
 
-              ],
-            ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -505,6 +528,7 @@ class _SearchScreenState extends State<SearchScreenMain>
                       );
                     }
                     return ListView.builder(
+                      controller: _scrollController,
                       padding: EdgeInsets.all(screenWidth * 0.04),
                       itemCount:
                           state.hasMore
@@ -721,6 +745,104 @@ class _SearchScreenState extends State<SearchScreenMain>
         ),
       ),
       bottomNavigationBar: CustomBottomNavBar(),
+    );
+  }
+}
+
+class _CloudParallaxBackground extends StatelessWidget {
+  final double scrollOffset;
+  const _CloudParallaxBackground({required this.scrollOffset});
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double width = constraints.maxWidth;
+        final double height = constraints.maxHeight;
+
+        final double leftDy = -(scrollOffset * 0.06);
+        final double middleDy = -(scrollOffset * 0.10);
+        final double rightDy = -(scrollOffset * 0.08);
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.white.withOpacity(0.06),
+                    Colors.white.withOpacity(0.00),
+                  ],
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(0.0, -1.0),
+              child: Transform.translate(
+                offset: Offset(0, middleDy.clamp(-height * 0.6, height * 0.6)),
+                child: Opacity(
+                  opacity: 0.55,
+                  child: SizedBox(
+                    width: width * 0.80,
+                    child: const _CloudImage(
+                      assetPath: 'assets/images/cloud_center.png',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(-1.1, -0.2),
+              child: Transform.translate(
+                offset: Offset(0, leftDy.clamp(-height * 0.6, height * 0.6)),
+                child: Opacity(
+                  opacity: 0.50,
+                  child: SizedBox(
+                    width: width * 0.55,
+                    child: const _CloudImage(
+                      assetPath: 'assets/images/cloud_left.png',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Align(
+              alignment: const Alignment(1.1, 0.1),
+              child: Transform.translate(
+                offset: Offset(0, rightDy.clamp(-height * 0.6, height * 0.6)),
+                child: Opacity(
+                  opacity: 0.50,
+                  child: SizedBox(
+                    width: width * 0.55,
+                    child: const _CloudImage(
+                      assetPath: 'assets/images/cloud_right.png',
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _CloudImage extends StatelessWidget {
+  final String assetPath;
+  const _CloudImage({required this.assetPath});
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.asset(
+      assetPath,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stackTrace) {
+        return const SizedBox.shrink();
+      },
     );
   }
 }
