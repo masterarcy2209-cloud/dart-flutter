@@ -1,4 +1,5 @@
 import 'dart:developer' as developer;
+import 'dart:math';
 
 import 'package:edumarkaz/blocs/search/searchmain_bloc.dart';
 import 'package:edumarkaz/blocs/search/searchmain_event.dart';
@@ -41,11 +42,13 @@ class SearchScreenMain extends StatefulWidget {
 }
 
 class _SearchScreenState extends State<SearchScreenMain>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, TickerProviderStateMixin {
   @override
   bool get wantKeepAlive => true;
 
   final TextEditingController _searchController = TextEditingController();
+  late AnimationController _parallaxController;
+  late Animation<double> _parallaxAnimation;
   SearchDomain _selectedDomain = SearchDomain.courses;
 
   // Filter values
@@ -62,6 +65,19 @@ class _SearchScreenState extends State<SearchScreenMain>
   @override
   void initState() {
     super.initState();
+    _parallaxController = AnimationController(
+      duration: const Duration(seconds: 20),
+      vsync: this,
+    );
+    _parallaxAnimation = Tween<double>(
+      begin: 0.0,
+      end: 1.0,
+    ).animate(CurvedAnimation(
+      parent: _parallaxController,
+      curve: Curves.linear,
+    ));
+    _parallaxController.repeat();
+    
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _performSearch();
     });
@@ -70,6 +86,7 @@ class _SearchScreenState extends State<SearchScreenMain>
   @override
   void dispose() {
     _searchController.dispose();
+    _parallaxController.dispose();
     super.dispose();
   }
 
@@ -241,37 +258,143 @@ class _SearchScreenState extends State<SearchScreenMain>
     return Scaffold(
       appBar: PreferredSize(
         preferredSize: Size.fromHeight(110),
-        child: Container(
-          decoration: BoxDecoration(
-
-            gradient: LinearGradient(
-              colors: [Colors.blue[500]!, Colors.blue[600]!],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-          ),
-          child: SafeArea(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+        child: AnimatedBuilder(
+          animation: _parallaxAnimation,
+          builder: (context, child) {
+            return Stack(
               children: [
-                // Search Field
-                SizedBox(height: screenHeight * 0.03),
-
-                // Chips Row
-                AnimatedSearchInputField(
-                  controller: _searchController,
-                  onSearch: (){
-                    _performSearch();
-                  },
-                  keywords: getLocalizedCourseKeywords(context),
+                // Background gradient
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Colors.blue[500]!, Colors.blue[600]!],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                  ),
                 ),
+                // Background clouds - slowest movement
+                Positioned(
+                  left: -100 + (_parallaxAnimation.value * 50),
+                  top: -20 + (sin(_parallaxAnimation.value * 2 * pi) * 5),
+                  child: Opacity(
+                    opacity: 0.3,
+                    child: Image.asset(
+                      'assets/images/left.png', // Replace with your left cloud PNG path
+                      width: 120,
+                      height: 80,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 120,
+                          height: 80,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.2),
+                            borderRadius: BorderRadius.circular(40),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Middle clouds - medium movement
+                Positioned(
+                  right: -80 + (_parallaxAnimation.value * 70),
+                  top: 10 + (cos(_parallaxAnimation.value * 1.5 * pi) * 8),
+                  child: Opacity(
+                    opacity: 0.4,
+                    child: Image.asset(
+                      'assets/images/between.png', // Replace with your between cloud PNG path
+                      width: 100,
+                      height: 60,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 100,
+                          height: 60,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.25),
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Foreground clouds - fastest movement
+                Positioned(
+                  left: 50 + (_parallaxAnimation.value * 100),
+                  top: 40 + (sin(_parallaxAnimation.value * 3 * pi) * 3),
+                  child: Opacity(
+                    opacity: 0.5,
+                    child: Image.asset(
+                      'assets/images/right.png', // Replace with your right cloud PNG path
+                      width: 90,
+                      height: 50,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 90,
+                          height: 50,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.3),
+                            borderRadius: BorderRadius.circular(25),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Additional floating clouds for more depth
+                Positioned(
+                  right: 30 + (_parallaxAnimation.value * -60),
+                  top: 60 + (cos(_parallaxAnimation.value * 2.5 * pi) * 4),
+                  child: Opacity(
+                    opacity: 0.25,
+                    child: Image.asset(
+                      'assets/images/left.png', // Reuse left cloud PNG
+                      width: 70,
+                      height: 45,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          width: 70,
+                          height: 45,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.15),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                // Content overlay
+                SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Search Field
+                      SizedBox(height: screenHeight * 0.03),
 
-                // Domain tabs
+                      // Chips Row
+                      AnimatedSearchInputField(
+                        controller: _searchController,
+                        onSearch: (){
+                          _performSearch();
+                        },
+                        keywords: getLocalizedCourseKeywords(context),
+                      ),
+
+                      // Domain tabs
 
 
+                    ],
+                  ),
+                ),
               ],
-            ),
-          ),
+            );
+          },
         ),
       ),
 
